@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "ultimate_five",
+  "title": "Ultimate Five",
+  "description": "The ultimate has five ranks and ranks up by itself.",
+  "levelling": {
+    "ultimateRanks": 5,
+    "gate": {"k": 2, "every": 2},
+    "ultimateLevels": [4, 8, 12, 16, 20]
+  },
+  "abilities": {"resample": "linear"}
+}

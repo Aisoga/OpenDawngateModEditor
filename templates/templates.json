@@ -1,0 +1,6 @@
+[
+  {"id": "empty", "title": "Empty", "line": "Everything as in the normal game. You change what you like."},
+  {"id": "quick_games", "title": "Quick Games", "line": "Short games: more vim at the start, more experience."},
+  {"id": "early_ranks", "title": "Early Ranks", "line": "Q, W and E ranks open one level earlier."},
+  {"id": "ultimate_five", "title": "Ultimate Five", "line": "The ultimate has five ranks and ranks up by itself every four levels."}
+]

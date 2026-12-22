@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "id": "quick_games",
+  "title": "Quick Games",
+  "description": "Short games: more vim and experience.",
+  "rules": {
+    "gold": {"start": 1500},
+    "xp": {"speed": 1.5}
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "id": "early_ranks",
+  "title": "Early Ranks",
+  "description": "Ability ranks open one level earlier.",
+  "levelling": {
+    "gate": {"k": 2},
+    "points": [1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
+  }
+}

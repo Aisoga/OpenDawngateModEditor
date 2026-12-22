@@ -1,0 +1,129 @@
+# Checks the page on every push and pull request: the JavaScript parses, editor.json and the starting points are what
+# the launcher reads, and the page's self-tests pass in headless Edge.
+# A pushed tag v<version> (equal to editor.json's version) also builds OpenDawngateModEditor-<version>.zip with the
+# layout the players unpack beside Start-Client.exe (DEVELOPING.md "Continuous integration and releases") and attaches
+# it to the tag's GitHub release.
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: JavaScript parses
+        run: |
+          set -euo pipefail
+          node --version
+          n=0
+          while IFS= read -r f; do
+            cp "$f" "$RUNNER_TEMP/script.mjs"
+            node --check "$RUNNER_TEMP/script.mjs" || { echo "::error file=$f::doesn't parse"; exit 1; }
+            n=$((n + 1))
+          done < <(find web test -name '*.js' -o -name '*.mjs' | sort)
+          if [ "$n" -eq 0 ]; then echo "::error::no scripts"; exit 1; fi
+          echo "$n scripts parse"
+
+      - name: JSON is valid
+        run: |
+          set -euo pipefail
+          python3 - <<'EOF'
+          import json, os, re, sys
+          bad = 0
+          def wrong(path, text):
+              global bad
+              print('::error file=%s::%s' % (path, text))
+              bad = 1
+          def read(path):
+              try:
+                  with open(path, encoding='utf-8') as f:
+                      return json.load(f)
+              except (OSError, ValueError) as e:
+                  wrong(path, e)
+          ed = read('editor.json') or {}
+          if set(ed) != {'version', 'api'} or not re.fullmatch(r'\d+\.\d+\.\d+', str(ed.get('version'))) \
+                  or type(ed.get('api')) is not int or ed['api'] < 1:
+              wrong('editor.json', 'must be {"version": "<major>.<minor>.<patch>", "api": <n >= 1>}: %r' % ed)
+          ids = [t.get('id') for t in read('templates/templates.json') or [] if t.get('title') and t.get('line')]
+          folders = {d for d in os.listdir('templates') if d != 'templates.json'}
+          if folders != set(ids) - {'empty'}:
+              wrong('templates/templates.json', 'names %s, the folders are %s' % (sorted(ids), sorted(folders)))
+          for d in sorted(folders):
+              m = read('templates/%s/mod.json' % d) or {}
+              if m.get('id') != d or m.get('format') != 1:
+                  wrong('templates/%s/mod.json' % d, 'its id must be its folder\'s and its format 1')
+          print('editor.json %s, starting points %s' % (ed, ids))
+          sys.exit(bad)
+          EOF
+
+  selftest:
+    # Windows with Edge, as the players have it
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The page's self-tests
+        run: node test/run.mjs
+
+  release:
+    # a pushed tag v<version>: the zip, attached to the tag's release
+    needs: [check, selftest]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: The zip
+        run: |
+          set -euo pipefail
+          python3 - <<'EOF'
+          import json, os, sys, zipfile
+          version = json.load(open('editor.json', encoding='utf-8'))['version']
+          tag = os.environ['GITHUB_REF'][len('refs/tags/'):]
+          if tag != 'v' + version:
+              print('::error::the tag %s is not v%s (editor.json)' % (tag, version))
+              sys.exit(1)
+          files = ['editor.json', 'README.md', 'LICENSE']
+          for top in ('web', 'templates', 'docs'):
+              files += [os.path.join(d, f).replace(os.sep, '/') for d, _, names in os.walk(top) for f in names]
+          name = 'OpenDawngateModEditor-%s.zip' % version
+          with zipfile.ZipFile(name, 'w', zipfile.ZIP_DEFLATED) as z:
+              for f in sorted(files):
+                  info = zipfile.ZipInfo('mod-editor/' + f, (1980, 1, 2, 0, 0, 0))
+                  info.compress_type = zipfile.ZIP_DEFLATED
+                  info.external_attr = 0o644 << 16
+                  info.create_system = 0  # the same bytes on every system
+                  z.writestr(info, open(f, 'rb').read())
+                  print(info.filename)
+          EOF
+
+      - name: The release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF#refs/tags/}"
+          name="OpenDawngateModEditor-${tag#v}"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" "$name.zip" --clobber
+          else
+            gh release create "$tag" "$name.zip" --verify-tag --title "Mod Editor for OpenDawngate $tag" \
+              --notes "Unpack $name.zip into the folder of your OpenDawngateServer release (beside Start-Client.exe). The launcher then shows the mod editor under your servers."
+          fi
