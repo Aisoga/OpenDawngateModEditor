@@ -9,9 +9,8 @@ game stays as it is. A mod holds only your settings, nothing of the game.
 
 ## What you need
 
-- An [OpenDawngateServer release](https://github.com/Aisoga/OpenDawngateServer/releases) **newer than v1.3**, unpacked
-  and started once, so that your game is installed. v1.3 and older don't know the editor: until a newer one is out,
-  there is nothing to download here.
+- An [OpenDawngateServer release](https://github.com/Aisoga/OpenDawngateServer/releases), **v1.4 or newer**, unpacked
+  and started once, so that your game is installed. Older ones don't know the editor.
 - The editor's zip, `OpenDawngateModEditor-<version>.zip`, from this project's *Releases* page.
 
 ## Installing
